@@ -19,6 +19,20 @@
 
 <p align="center"><em>NetWatch traffic overview — sample data, no user traffic shown.</em></p>
 
+## Screenshots
+
+### By application
+
+![NetWatch By application view with All applications selected and sample aggregate traffic](docs/images/by-application.png)
+
+<p align="center"><em>All applications selected — representative sample data, no user traffic shown.</em></p>
+
+### By destination
+
+![NetWatch By destination view with All destinations selected and sample aggregate traffic](docs/images/by-destination.png)
+
+<p align="center"><em>All destinations selected — representative sample data, no user traffic shown.</em></p>
+
 NetWatch is an open-source, tray-resident Windows network monitor created by
 [Saeed Kazemi](https://github.com/saeedkazemi-prod). It captures network activity through
 ETW, keeps local history in SQLite, enriches remote destinations, checks reputation with
