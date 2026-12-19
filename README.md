@@ -15,6 +15,10 @@
   <img src="https://img.shields.io/badge/.NET-10.0-512BD4" alt=".NET 10">
 </p>
 
+![NetWatch dashboard showing the traffic overview with sample data](docs/images/dashboard.png)
+
+<p align="center"><em>NetWatch traffic overview — sample data, no user traffic shown.</em></p>
+
 NetWatch is an open-source, tray-resident Windows network monitor created by
 [Saeed Kazemi](https://github.com/saeedkazemi-prod). It captures network activity through
 ETW, keeps local history in SQLite, enriches remote destinations, checks reputation with
