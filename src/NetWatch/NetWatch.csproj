@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>NetWatch</RootNamespace>
+    <AssemblyName>NetWatch</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <Authors>Saeed Kazemi</Authors>
+    <Company>Zaraban Security</Company>
+    <Copyright>Copyright © 2026 Saeed Kazemi</Copyright>
+    <Description>Open-source Windows network traffic monitor and threat visibility tool.</Description>
+    <PackageProjectUrl>https://github.com/saeedkazemi-prod/NetWatch</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/saeedkazemi-prod/NetWatch.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <!-- ETW kernel parsing needs a 64-bit process on a 64-bit OS. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Floating versions resolve to the latest matching release at restore time. -->
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.*" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embedded so windows and the tray can load it at runtime via a pack URI. -->
+    <Resource Include="Resources\app.ico" />
+    <Resource Include="Resources\app_alert.ico" />
+  </ItemGroup>
+
+</Project>
