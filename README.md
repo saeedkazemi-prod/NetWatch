@@ -190,6 +190,17 @@ How exclusions apply:
 - **IP ranges** are applied at **collection time** — excluded addresses are never written to the database. Changing ranges affects **new** data (existing rows stay until the history rolls off / you clear the DB).
 - **Domain exclusions** are applied at **display time** across every view, so they take effect immediately and retroactively.
 
+### Add a VirusTotal API key
+
+1. Sign in to [VirusTotal](https://www.virustotal.com/) or create an account.
+2. Open your VirusTotal profile menu, choose **API key**, and copy your personal API key.
+3. In NetWatch, open **Settings…** from the toolbar or tray menu.
+4. Enable **Allow online lookups**, paste the key into **VirusTotal API key**, and save the settings.
+5. To verify the setup, open **By destination**, select a destination from the list, and click **Check with VirusTotal**. You can also choose **Run VirusTotal check now** from the tray menu.
+
+> [!CAUTION]
+> Treat the API key like a password: never publish it, include it in screenshots, commit it to Git, or share it in an issue. NetWatch stores the key only in your local `%LOCALAPPDATA%\NetWatch\settings.json`. VirusTotal free-tier quotas and usage terms apply; automatic checking is deliberately rate-limited to stay within the documented public API limits.
+
 ## VirusTotal check (malicious? owner? details)
 
 First set your **VirusTotal API key** in Settings. Then, in **By application** (right pane) or **By destination** (left pane), select a row and click **Check with VirusTotal** — or right-click a row for **Check domain with VirusTotal** / **Check IP with VirusTotal**.
