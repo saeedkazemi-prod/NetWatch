@@ -12,12 +12,14 @@ namespace NetWatch.Collector;
 public sealed class ExclusionFilter
 {
     private readonly bool _excludePrivate;
+    private readonly bool _includeLoopback;
     private readonly List<Cidr> _cidrs;
     private readonly List<string> _domains; // lowercased
 
-    private ExclusionFilter(bool excludePrivate, List<Cidr> cidrs, List<string> domains)
+    private ExclusionFilter(bool excludePrivate, bool includeLoopback, List<Cidr> cidrs, List<string> domains)
     {
         _excludePrivate = excludePrivate;
+        _includeLoopback = includeLoopback;
         _cidrs = cidrs;
         _domains = domains;
     }
@@ -39,12 +41,13 @@ public sealed class ExclusionFilter
             if (!string.IsNullOrEmpty(t)) domains.Add(t);
         }
 
-        return new ExclusionFilter(s.ExcludePrivateRanges, cidrs, domains);
+        return new ExclusionFilter(s.ExcludePrivateRanges, s.IncludeLoopback, cidrs, domains);
     }
 
     /// <summary>True if the IP should NOT be recorded (private-when-enabled, or in a custom CIDR).</summary>
     public bool IsIpExcluded(IPAddress ip)
     {
+        if (IPAddress.IsLoopback(ip)) return !_includeLoopback;
         if (_excludePrivate && NetUtil.IsPrivate(ip)) return true;
         foreach (var c in _cidrs)
             if (c.Contains(ip)) return true;

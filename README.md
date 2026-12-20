@@ -76,7 +76,7 @@ A Windows tool to see **which application connected where** — domains / IPs / 
   - **By destination**: destinations sorted by most data; select one to see the apps that connected to it.
 - **Date range** selector (Today / 7 days / 30 days / custom) reading from the SQLite history.
 - **Traffic-over-time chart** above the detail table in both tabs: sent vs received bytes over time for the selected application (By application) or the selected destination (By destination). Buckets by minute for a single day, by hour for longer ranges.
-- **Automatic country + owner**: every destination IP — including the IPs behind **domain** traffic — is resolved to its **country and owner** in the background via [ip-api.com](https://ip-api.com) (free, no key). This fills the Country/Owner columns and the Overview "by owner" / "by country" charts without spending any VirusTotal quota. Toggle it in Settings.
+- **Automatic country + owner**: every destination IP — including the IPs behind **domain** traffic — is resolved to its **country and owner** in the background over HTTPS via [ipwho.is](https://ipwho.is) (free, no key). This fills the Country/Owner columns and the Overview "by owner" / "by country" charts without spending any VirusTotal quota. Toggle it in Settings.
 - **Exclusions**: hide internal/private IP ranges (built-in list, toggleable), add your own **CIDR ranges**, and register **domains** to hide.
 - **VirusTotal checks** for domains and IPs—run a check manually or enable the rate-limited background checker. A free VirusTotal API key is required and stored only in your local settings.
 - **Block with Windows Firewall** — right-click an application (block all its traffic) or an IP (block inbound + outbound) to create a Windows Firewall rule. A **Blocked…** window lists everything you blocked and lets you unblock it.
@@ -136,7 +136,7 @@ Right-click `NetWatch.exe` → **Run as administrator** (the manifest also raise
 
 ### Start with Windows (auto-start, elevated, no UAC)
 
-Right-click the tray icon → tick **Start with Windows**. This creates a **Task Scheduler** task named `NetWatch` that runs at your logon **with highest privileges**, so NetWatch starts elevated and keeps collecting — without a UAC prompt each time. Unticking it deletes the task. (You can see it in Task Scheduler, or manage it with `schtasks /Query /TN NetWatch`.)
+Right-click the tray icon → tick **Start with Windows**. This creates a **Task Scheduler** task named `NetWatch` that runs at your logon **with highest privileges**, so NetWatch starts elevated and keeps collecting — without a UAC prompt each time. Unticking it deletes the task. If NetWatch.exe is not in `Program Files`, you get a security warning first: an elevated logon task pointing at a user-writable folder could be abused by malware replacing the EXE, so prefer installing to `C:\Program Files\NetWatch`. (You can see it in Task Scheduler, or manage it with `schtasks /Query /TN NetWatch`.)
 
 > Why a scheduled task and not a Windows Service? A true service runs in Session 0 and cannot show desktop notifications to the logged-in user. Since NetWatch needs to pop the daily green/red toast, it runs as an elevated user-session app that auto-starts at logon — which gives the same "always on after you sign in" behavior while keeping notifications working.
 
@@ -183,7 +183,7 @@ Open **Settings…** from the toolbar or the tray menu:
 - **Excluded domains** — suffix match: `example.com` also hides `cdn.example.com`.
 - **Allow online lookups** — master switch for the on-demand VirusTotal checks.
 - **VirusTotal API key** — paste your free key here (virustotal.com → sign in → your profile → **API key**). Without it, checks are disabled.
-- **Automatically look up country + owner for destination IPs** — background enrichment via ip-api.com (free, no key). On by default. When on, the Country/Owner columns and the owner/country pie charts fill in for all destinations (IPs *and* domains). Uses ip-api's free batch endpoint (up to 100 IPs per request, paced under its ~15 requests/min limit), so it's independent of your VirusTotal quota.
+- **Automatically look up country + owner for destination IPs** — background enrichment over HTTPS via ipwho.is (free, no key). On by default. When on, the Country/Owner columns and the owner/country pie charts fill in for all destinations (IPs *and* domains). Lookups are one IP at a time and deliberately paced, so it's independent of your VirusTotal quota.
 
 How exclusions apply:
 
@@ -199,7 +199,7 @@ How exclusions apply:
 5. To verify the setup, open **By destination**, select a destination from the list, and click **Check with VirusTotal**. You can also choose **Run VirusTotal check now** from the tray menu.
 
 > [!CAUTION]
-> Treat the API key like a password: never publish it, include it in screenshots, commit it to Git, or share it in an issue. NetWatch stores the key only in your local `%LOCALAPPDATA%\NetWatch\settings.json`. VirusTotal free-tier quotas and usage terms apply; automatic checking is deliberately rate-limited to stay within the documented public API limits.
+> Treat the API key like a password: never publish it, include it in screenshots, commit it to Git, or share it in an issue. NetWatch stores the key only in your local `%LOCALAPPDATA%\NetWatch\settings.json`, encrypted with Windows DPAPI (bound to your Windows user); keys saved by older versions are migrated automatically. VirusTotal free-tier quotas and usage terms apply; automatic checking is deliberately rate-limited to stay within the documented public API limits.
 
 ## VirusTotal check (malicious? owner? details)
 
@@ -245,7 +245,7 @@ The `connections` table holds: day, process name & path, protocol, remote IP & p
 - **IP → domain**: from the `Microsoft-Windows-DNS-Client` provider (DNS queries). For IPs never seen in a DNS query, a best-effort reverse-DNS (PTR) lookup fills in a name.
 - **Process mapping**: process id → image path via `QueryFullProcessImageName` (cached).
 - **Threat checks**: manual and optional rate-limited background checks use the VirusTotal v3 API.
-- Loopback (`127.0.0.1`, `::1`) is always ignored.
+- Loopback (`127.0.0.1`, `::1`) is ignored by default; enable **Include loopback / local-machine traffic** in Settings to record it. Loopback is never sent to geo or VirusTotal lookups.
 
 ---
 
@@ -259,7 +259,7 @@ The `connections` table holds: day, process name & path, protocol, remote IP & p
   then start the app again.
 - **Process column shows "System" or "PID …"** — some protected Windows processes don't expose their image path; this is expected.
 - **Domains empty** — give it a moment; the DNS mapping and reverse-DNS fill in over time. Some destinations have no PTR record and stay as bare IPs (use the WHOIS lookup for those).
-- **Country/Owner empty** — they fill in automatically in the background (ip-api.com), a batch every few seconds; give it a moment after new traffic appears. Make sure "Automatically look up country + owner…" is enabled in Settings. A running VirusTotal check on an IP also fills them. Note: ip-api's free tier is HTTP-only and for non-commercial use — if your network blocks outbound HTTP to `ip-api.com`, these stay empty (an offline MaxMind GeoLite2 database is an alternative if you need unlimited/commercial use).
+- **Country/Owner empty** — they fill in automatically in the background (ipwho.is over HTTPS), one IP every few seconds; give it a moment after new traffic appears. Make sure "Automatically look up country + owner…" is enabled in Settings. A running VirusTotal check on an IP also fills them. Note: the free geo service has usage limits — if your network blocks outbound HTTPS to `ipwho.is`, these stay empty (an offline MaxMind GeoLite2 database is an alternative if you need unlimited/commercial use).
 
 ---
 
@@ -287,7 +287,7 @@ src/NetWatch/
     NetUtil.cs                     address classification
   Enrich/
     VirusTotalService.cs           on-demand VirusTotal (v3) check for a domain or IP
-    GeoEnricher.cs                 background country+owner lookup for all IPs (ip-api.com batch)
+    GeoEnricher.cs                 background country+owner lookup for all IPs (ipwho.is, HTTPS)
   Data/Database.cs                 SQLite schema, upserts, dashboard queries
   Models/                          data models
 ```
@@ -306,7 +306,7 @@ src/NetWatch/
 
 - Captured connection history is stored locally in `%LOCALAPPDATA%\NetWatch`.
 - VirusTotal requests occur only when online lookups are enabled and an API key is configured.
-- Automatic country/owner enrichment uses the `ip-api.com` batch endpoint when enabled.
+- Automatic country/owner enrichment uses `ipwho.is` over HTTPS when enabled.
 - Review the applicable third-party terms before using those services, especially in a commercial environment.
 
 ## Contributing and security

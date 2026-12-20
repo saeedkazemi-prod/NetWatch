@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 
 namespace NetWatch.Firewall;
@@ -12,8 +13,14 @@ public sealed class FirewallManager
 {
     public sealed record Result(bool Ok, string RuleName, string Error);
 
+    // netsh arguments are built as a string and run elevated, so reject anything
+    // that could break out of the quoted value (quotes, control characters).
+    private static bool IsSafeArg(string? s)
+        => !string.IsNullOrWhiteSpace(s) && !s.Any(c => c == '"' || char.IsControl(c));
+
     public Result BlockApp(string exePath, string label)
     {
+        if (!IsSafeArg(exePath)) return new Result(false, "", "Invalid executable path.");
         var name = RuleName("app", exePath);
         // Make it idempotent: clear any previous rule with this name first.
         RunNetsh($"advfirewall firewall delete rule name=\"{name}\"");
@@ -28,6 +35,8 @@ public sealed class FirewallManager
 
     public Result BlockIp(string ip)
     {
+        if (!IsSafeArg(ip) || !System.Net.IPAddress.TryParse(ip, out _))
+            return new Result(false, "", "Invalid IP address.");
         var name = RuleName("ip", ip);
         RunNetsh($"advfirewall firewall delete rule name=\"{name}\"");
 
@@ -41,6 +50,9 @@ public sealed class FirewallManager
 
     public Result Remove(string ruleName)
     {
+        // Only ever delete rules NetWatch itself created.
+        if (!IsSafeArg(ruleName) || !ruleName.StartsWith("NetWatch_", StringComparison.Ordinal))
+            return new Result(false, ruleName ?? "", "Refusing to remove a rule NetWatch did not create.");
         var r = RunNetsh($"advfirewall firewall delete rule name=\"{ruleName}\"");
         return new Result(r.ok, ruleName, r.ok ? "" : r.output);
     }

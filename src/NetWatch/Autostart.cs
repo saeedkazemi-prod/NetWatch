@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 
 namespace NetWatch;
 
@@ -11,6 +12,30 @@ namespace NetWatch;
 internal static class Autostart
 {
     private const string TaskName = "NetWatch";
+
+    /// <summary>
+    /// True when the running EXE lives somewhere only administrators can write
+    /// (Program Files / Windows). An elevated logon task pointing at a user-writable
+    /// location would let any user-level process swap the EXE and gain admin.
+    /// </summary>
+    public static bool IsInProtectedLocation()
+    {
+        var exe = Process.GetCurrentProcess().MainModule?.FileName;
+        if (string.IsNullOrEmpty(exe)) return false;
+        var full = Path.GetFullPath(exe);
+        foreach (var folder in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+        })
+        {
+            if (string.IsNullOrEmpty(folder)) continue;
+            var prefix = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
+            if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
 
     public static bool IsEnabled()
     {

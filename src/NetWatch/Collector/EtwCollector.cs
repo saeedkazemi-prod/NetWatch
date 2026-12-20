@@ -56,11 +56,20 @@ public sealed class EtwCollector : IDisposable
         _session = new TraceEventSession(SessionName) { StopOnDispose = true };
 
         // Per-process TCP/UDP send & receive with byte counts.
-        _session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP);
+        _session.EnableKernelProvider(
+            KernelTraceEventParser.Keywords.NetworkTCPIP |
+            KernelTraceEventParser.Keywords.Process);
         // Resolve destination IPs back to domain names.
         _session.EnableProvider("Microsoft-Windows-DNS-Client");
 
         var k = _session.Source.Kernel;
+        // Cache process image information at process start. Short-lived tools
+        // (for example curl) may exit before a network event is flushed, making
+        // a later OpenProcess lookup impossible.
+        k.ProcessStartGroup += p => _procs.Remember(
+            p.ProcessID,
+            string.IsNullOrWhiteSpace(p.ImageFileName) ? p.KernelImageFileName : p.ImageFileName);
+
         // We pass BOTH endpoints (saddr/sport and daddr/dport) and let OnTransfer pick the one
         // that is NOT this machine as the remote. This is direction-agnostic: the kernel's
         // send/recv events don't orient saddr/daddr consistently, so relying on "recv peer =
@@ -134,7 +143,7 @@ public sealed class EtwCollector : IDisposable
             if (sent) { remote = daddr; remotePort = dport; } else { remote = saddr; remotePort = sport; }
         }
 
-        if (!NetUtil.IsRecordableRemote(remote)) return;
+        if (!NetUtil.IsRecordableRemote(remote, _settings.Current.IncludeLoopback)) return;
         if (_settings.Filter.IsIpExcluded(remote!)) return; // private / custom-CIDR exclusions
 
         var (name, path) = _procs.Resolve(pid);

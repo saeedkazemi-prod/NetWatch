@@ -19,6 +19,8 @@
         <CheckBox Grid.Row="0" x:Name="ChkPrivate" Margin="0,0,0,8"
                   Content="Exclude private / internal IP ranges (RFC1918, loopback, link-local, CGNAT)" />
         <StackPanel Grid.Row="1" Margin="0,0,0,12">
+            <CheckBox x:Name="ChkLoopback" Margin="0,0,0,8"
+                      Content="Include loopback / local-machine traffic (127.0.0.1, ::1)" />
             <CheckBox x:Name="ChkOnline" Margin="0,0,0,8"
                       Content="Allow online lookups (VirusTotal)" />
             <DockPanel>
@@ -30,7 +32,7 @@
             <CheckBox x:Name="ChkDaily" Margin="0,10,0,0"
                       Content="Automatically check destinations with VirusTotal (rate-limited, ~one every 3 min)" />
             <CheckBox x:Name="ChkGeo" Margin="0,10,0,0"
-                      Content="Automatically look up country + owner for destination IPs (ip-api.com, free — also fills domains)" />
+                      Content="Automatically look up country + owner for destination IPs (HTTPS, free — also fills domains)" />
         </StackPanel>
 
         <!-- Excluded CIDR ranges -->

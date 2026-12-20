@@ -90,8 +90,30 @@ public partial class App : System.Windows.Application
             Checked = Autostart.IsEnabled(),
             CheckOnClick = true,
         };
+        var revertingAutostart = false;
         autostart.CheckedChanged += (_, _) =>
         {
+            if (revertingAutostart) return;
+            if (autostart.Checked && !Autostart.IsInProtectedLocation())
+            {
+                var answer = System.Windows.MessageBox.Show(
+                    "NetWatch will start with administrator rights at every logon, but this copy " +
+                    "is in a folder that normal programs can modify. Malware running as your user " +
+                    "could replace NetWatch.exe and gain administrator rights.\n\n" +
+                    "Safer: move NetWatch to C:\\Program Files\\NetWatch first.\n\n" +
+                    "Enable Start with Windows anyway?",
+                    "NetWatch — Security warning",
+                    System.Windows.MessageBoxButton.YesNo,
+                    System.Windows.MessageBoxImage.Warning,
+                    System.Windows.MessageBoxResult.No);
+                if (answer != System.Windows.MessageBoxResult.Yes)
+                {
+                    revertingAutostart = true;
+                    autostart.Checked = false;
+                    revertingAutostart = false;
+                    return;
+                }
+            }
             try { Autostart.Set(autostart.Checked); }
             catch { /* ignore registry write failures */ }
         };

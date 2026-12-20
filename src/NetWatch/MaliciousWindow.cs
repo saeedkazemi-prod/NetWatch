@@ -154,6 +154,7 @@ public sealed class MaliciousWindow : Window
     {
         if (Selected is not { } e) return;
         var url = !string.IsNullOrEmpty(e.Link) ? e.Link : VtUrlFor(e.Dest);
+        if (!UrlGuard.IsAllowed(url)) return;
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });

@@ -94,6 +94,7 @@ public sealed class LookupResultWindow : Window
 
     private static void OnNavigate(object sender, RequestNavigateEventArgs e)
     {
+        if (!UrlGuard.IsAllowed(e.Uri.AbsoluteUri)) return;
         try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
         catch { /* no default browser */ }
         e.Handled = true;

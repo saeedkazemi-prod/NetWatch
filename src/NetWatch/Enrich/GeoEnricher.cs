@@ -21,12 +21,11 @@ namespace NetWatch.Enrich;
 /// </summary>
 public sealed class GeoEnricher : IDisposable
 {
-    private const string BatchUrl =
-        "http://ip-api.com/batch?fields=status,message,query,countryCode,country,isp,org,as,asname";
-    private const int BatchSize = 100;                                   // ip-api max IPs per batch
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(6); // ~10 batches/min, under the 15/min cap
+    private const string LookupUrl = "https://ipwho.is/";
+    private const int BatchSize = 1;
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(6);
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
 
     private readonly Database _db;
     private readonly SettingsStore _settings;
@@ -71,13 +70,8 @@ public sealed class GeoEnricher : IDisposable
 
             if (ips.Count == 0) return;
 
-            var body = JsonSerializer.Serialize(ips);
-            using var req = new HttpRequestMessage(HttpMethod.Post, BatchUrl)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
-            };
-
-            using var resp = await Http.SendAsync(req).ConfigureAwait(false);
+            using var resp = await Http.GetAsync(LookupUrl + Uri.EscapeDataString(ips[0]))
+                .ConfigureAwait(false);
 
             if ((int)resp.StatusCode == 429)      // rate-limited — back off a minute
             {
@@ -92,23 +86,23 @@ public sealed class GeoEnricher : IDisposable
 
             var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array) return;
-
-            foreach (var el in doc.RootElement.EnumerateArray())
+            var el = doc.RootElement;
+            if (el.ValueKind != JsonValueKind.Object) return;
             {
-                var ip = Str(el, "query");
-                if (ip.Length == 0) continue;
+                var ip = Str(el, "ip");
+                if (ip.Length == 0) ip = ips[0];
 
-                if (Str(el, "status") != "success")
+                if (!IsSuccessful(el))
                 {
                     // Record the attempt (empty geo) so this IP is skipped for a while (see GetIpsMissingGeo).
                     _db.UpsertGeo(ip, "", "", "");
-                    continue;
+                    return;
                 }
 
-                var cc = Str(el, "countryCode");
+                var cc = Str(el, "country_code");
                 var country = Str(el, "country");
-                var owner = FirstNonEmpty(Str(el, "org"), Str(el, "isp"), Str(el, "asname"), StripAs(Str(el, "as")));
+                var connection = el.TryGetProperty("connection", out var c) ? c : default;
+                var owner = FirstNonEmpty(Str(connection, "org"), Str(connection, "isp"), Str(connection, "asn"));
                 _db.UpsertGeo(ip, cc, country, owner);
             }
         }
@@ -134,4 +128,7 @@ public sealed class GeoEnricher : IDisposable
 
     private static string Str(JsonElement el, string name)
         => el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+
+    private static bool IsSuccessful(JsonElement el)
+        => !el.TryGetProperty("success", out var v) || v.ValueKind != JsonValueKind.False;
 }

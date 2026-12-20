@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
 
         var s = store.Current;
         ChkPrivate.IsChecked = s.ExcludePrivateRanges;
+        ChkLoopback.IsChecked = s.IncludeLoopback;
         ChkOnline.IsChecked = s.EnableOnlineLookups;
         VtKeyInput.Text = s.VirusTotalApiKey;
         ChkDaily.IsChecked = s.DailyCheckEnabled;
@@ -67,6 +68,7 @@ public partial class SettingsWindow : Window
         var settings = new Settings
         {
             ExcludePrivateRanges = ChkPrivate.IsChecked == true,
+            IncludeLoopback = ChkLoopback.IsChecked == true,
             EnableOnlineLookups = ChkOnline.IsChecked == true,
             VirusTotalApiKey = VtKeyInput.Text?.Trim() ?? "",
             DailyCheckEnabled = ChkDaily.IsChecked == true,

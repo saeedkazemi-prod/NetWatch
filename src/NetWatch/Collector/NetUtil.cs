@@ -53,10 +53,10 @@ internal static class NetUtil
     }
 
     /// <summary>True for addresses worth recording as a remote destination.</summary>
-    public static bool IsRecordableRemote(IPAddress? ip)
+    public static bool IsRecordableRemote(IPAddress? ip, bool includeLoopback = false)
     {
         if (ip is null) return false;
-        if (IPAddress.IsLoopback(ip)) return false;
+        if (IPAddress.IsLoopback(ip)) return includeLoopback;
         if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any)) return false;
         if (ip.IsIPv6LinkLocal || ip.IsIPv6Multicast) return false;
         return true;

@@ -567,12 +567,12 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrEmpty(dest)) return "https://www.virustotal.com/";
         var kind = IPAddress.TryParse(dest, out _) ? "ip-address" : "domain";
-        return $"https://www.virustotal.com/gui/{kind}/{dest}";
+        return $"https://www.virustotal.com/gui/{kind}/{Uri.EscapeDataString(dest)}";
     }
 
     private void OpenUrl(string url)
     {
-        if (string.IsNullOrWhiteSpace(url)) return;
+        if (!UrlGuard.IsAllowed(url)) { StatusText.Text = "Blocked an unexpected link."; return; }
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
