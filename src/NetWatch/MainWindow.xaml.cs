@@ -316,6 +316,21 @@ public partial class MainWindow : Window
         return (s, e);
     }
 
+    // A sparse filtered result is unreadable when stretched over several days.
+    // Zoom the chart to the actual activity, while retaining a little context.
+    private static (DateTime start, DateTime end) AxisFor(IReadOnlyList<TrafficPoint> points, string from, string to)
+    {
+        var axis = AxisFor(from, to);
+        if (points.Count == 0 || axis.end - axis.start <= TimeSpan.FromHours(6)) return axis;
+
+        var first = points.Min(p => p.Time);
+        var last = points.Max(p => p.Time);
+        var padding = last - first;
+        if (padding < TimeSpan.FromMinutes(5)) padding = TimeSpan.FromMinutes(5);
+        else padding = TimeSpan.FromTicks(padding.Ticks / 4);
+        return (first - padding, last + padding);
+    }
+
     private void LoadAppDestinations(AppUsage app, string from, string to)
     {
         AppDestGrid.ItemsSource = AppDetailRows(app, from, to);
@@ -344,7 +359,8 @@ public partial class MainWindow : Window
             var series = app.ProcessPath == AllAppsPath
                 ? _db.GetDestinationSeries(key, from, to, Excl)
                 : _db.GetAppEndpointSeries(app.ProcessPath, row.RemoteIp, from, to, Excl);
-            AppChart.SetData(series, s, e);
+            var axis = AxisFor(series, from, to);
+            AppChart.SetData(series, axis.start, axis.end);
         }
         else if (app.ProcessPath == AllAppsPath)
             AppChart.SetData(_db.GetTotalSeries(from, to, Excl), s, e);
@@ -362,12 +378,17 @@ public partial class MainWindow : Window
             var series = dest.Destination == AllDestKey
                 ? _db.GetAppSeries(row.ProcessPath, from, to, Excl)
                 : _db.GetDestinationAppSeries(dest.Destination, row.ProcessPath, from, to, Excl);
-            DestChart.SetData(series, s, e);
+            var axis = AxisFor(series, from, to);
+            DestChart.SetData(series, axis.start, axis.end);
         }
         else if (dest.Destination == AllDestKey)
             DestChart.SetData(_db.GetTotalSeries(from, to, Excl), s, e);
         else
-            DestChart.SetData(_db.GetDestinationSeries(dest.Destination, from, to, Excl), s, e);
+        {
+            var series = _db.GetDestinationSeries(dest.Destination, from, to, Excl);
+            var axis = AxisFor(series, from, to);
+            DestChart.SetData(series, axis.start, axis.end);
+        }
     }
 
     // ---- selection handlers ------------------------------------------------
@@ -543,6 +564,21 @@ public partial class MainWindow : Window
     public void ShowDestination(string dest)
     {
         if (string.IsNullOrEmpty(dest)) return;
+        var (first, last) = _db.GetDestinationRange(dest);
+        if (first != null && last != null)
+        {
+            var (currentFrom, currentTo) = GetRange();
+            if (string.CompareOrdinal(first, currentFrom) < 0 || string.CompareOrdinal(last, currentTo) > 0)
+            {
+                _suppress = true;
+                _toNow = false;
+                FromDate.SelectedDate = DateTime.ParseExact(first, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                FromTime.Text = first.Substring(11, 5);
+                ToDate.SelectedDate = DateTime.ParseExact(last, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                ToTime.Text = last.Substring(11, 5);
+                _suppress = false;
+            }
+        }
         Tabs.SelectedIndex = 2;                 // By destination
         _suppress = true;
         DestSearch.Text = dest;                 // filter the list to this destination

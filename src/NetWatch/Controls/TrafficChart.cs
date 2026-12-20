@@ -135,6 +135,19 @@ public sealed class TrafficChart : FrameworkElement
 
         var sentGeom = BuildLine(YOf, XOf, useRecv: false);
         if (sentGeom != null) dc.DrawGeometry(null, new Pen(SentBrush, 1.6), sentGeom);
+
+        // Keep a sparse connection visible even when it is represented by one
+        // minute bucket. The timestamp is the actual bucket time shown on the axis.
+        foreach (var p in _points)
+        {
+            if (p.BytesReceived > 0)
+                dc.DrawEllipse(RecvBrush, null, new Point(XOf(p.Time.Ticks), YOf(p.BytesReceived)), 3, 3);
+            if (p.BytesSent > 0)
+                dc.DrawEllipse(SentBrush, null, new Point(XOf(p.Time.Ticks), YOf(p.BytesSent)), 3, 3);
+        }
+
+        var last = _points[^1].Time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        DrawText(dc, $"Last activity: {last}", w - 12, 6, rightAlign: true, vCenter: false);
     }
 
     private Geometry? BuildLine(System.Func<long, double> yOf, System.Func<long, double> xOf, bool useRecv)

@@ -683,6 +683,22 @@ LIMIT 8;";
         return cmd.ExecuteScalar() as string;
     }
 
+    /// <summary>Returns the first and last recorded minute for a destination.</summary>
+    public (string? first, string? last) GetDestinationRange(string destination)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+SELECT MIN(c.bucket), MAX(c.bucket)
+FROM samples c
+WHERE c.domain = $key OR (c.domain = '' AND c.remote_ip = $key);";
+        cmd.Parameters.AddWithValue("$key", destination);
+        using var r = cmd.ExecuteReader();
+        if (r.Read())
+            return (r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1));
+        return (null, null);
+    }
+
     public (long sent, long received) GetTotals(string from, string to, IReadOnlyList<string> excludedDomains)
     {
         using var conn = Open();
@@ -872,26 +888,26 @@ ORDER BY (SUM(c.bytes_sent) + SUM(c.bytes_received)) DESC;";
 
     public List<TrafficPoint> GetAppEndpointSeries(string processPath, string remoteIp, string from, string to, IReadOnlyList<string> excludedDomains)
         => Series(cmd => { cmd.Parameters.AddWithValue("$p", processPath); cmd.Parameters.AddWithValue("$ip", remoteIp); },
-                  "c.process_path = $p AND c.remote_ip = $ip", from, to, excludedDomains);
+                  "c.process_path = $p AND c.remote_ip = $ip", from, to, excludedDomains, exactMinutes: true);
 
     public List<TrafficPoint> GetDestinationSeries(string destinationKey, string from, string to, IReadOnlyList<string> excludedDomains)
         => Series(cmd => cmd.Parameters.AddWithValue("$key", destinationKey),
-                  "(c.domain = $key OR (c.domain = '' AND c.remote_ip = $key))", from, to, excludedDomains);
+                  "(c.domain = $key OR (c.domain = '' AND c.remote_ip = $key))", from, to, excludedDomains, exactMinutes: true);
 
     public List<TrafficPoint> GetDestinationAppSeries(string destinationKey, string processPath, string from, string to, IReadOnlyList<string> excludedDomains)
         => Series(cmd => { cmd.Parameters.AddWithValue("$key", destinationKey); cmd.Parameters.AddWithValue("$p", processPath); },
-                  "(c.domain = $key OR (c.domain = '' AND c.remote_ip = $key)) AND c.process_path = $p", from, to, excludedDomains);
+                  "(c.domain = $key OR (c.domain = '' AND c.remote_ip = $key)) AND c.process_path = $p", from, to, excludedDomains, exactMinutes: true);
 
     public List<TrafficPoint> GetTotalSeries(string from, string to, IReadOnlyList<string> excludedDomains)
         => Series(_ => { }, null, from, to, excludedDomains);
 
-    private List<TrafficPoint> Series(Action<SqliteCommand> addParams, string? predicate, string from, string to, IReadOnlyList<string> excludedDomains)
+    private List<TrafficPoint> Series(Action<SqliteCommand> addParams, string? predicate, string from, string to, IReadOnlyList<string> excludedDomains, bool exactMinutes = false)
     {
         var list = new List<TrafficPoint>();
         using var conn = Open();
         using var cmd = conn.CreateCommand();
         var excl = DomainExclusion(cmd, excludedDomains);
-        var bucketExpr = Hourly(from, to) ? "substr(c.bucket,1,13) || ':00'" : "c.bucket";
+        var bucketExpr = !exactMinutes && Hourly(from, to) ? "substr(c.bucket,1,13) || ':00'" : "c.bucket";
         var where = "c.bucket BETWEEN $from AND $to" + (predicate != null ? " AND " + predicate : "");
         cmd.CommandText = $@"
 SELECT {bucketExpr} AS b, SUM(c.bytes_sent), SUM(c.bytes_received)

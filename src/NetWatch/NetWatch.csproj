@@ -13,7 +13,7 @@
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <LangVersion>latest</LangVersion>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Authors>Saeed Kazemi</Authors>
     <Company>Zaraban Security</Company>
     <Copyright>Copyright © 2026 Saeed Kazemi</Copyright>
